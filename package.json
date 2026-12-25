@@ -1,0 +1,22 @@
+{
+  "name": "wa-bot-outlet",
+  "version": "1.0.0",
+  "description": "Bot WhatsApp internal Ayam Jukut Cabe Ijo",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@whiskeysockets/baileys": "^7.3.0",
+    "dotenv": "^18.0.10",
+    "pino": "^10.4.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
