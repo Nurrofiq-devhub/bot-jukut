@@ -8,7 +8,7 @@ Bot internal outlet berbasis Node.js 20+ dan Baileys. Proyek ini tidak memakai D
 2. Buka terminal di folder proyek, lalu jalankan `npm install`.
 3. Salin `.env.example` menjadi `.env`. Isi `ALLOWED_GROUP_ID` jika bot hanya boleh membaca grup tertentu; beberapa JID dipisahkan koma. Biarkan kosong untuk mencatat JID grup ke terminal. Isi `OWNER_JIDS` dengan JID owner dipisahkan koma untuk membatasi `/stok`, `/rusak`, dan `/akhir` (JID dicocokkan apa adanya, termasuk format `@s.whatsapp.net` atau `@lid`). Jika kosong, anggota grup yang lolos whitelist grup dapat memakai alur tersebut. `OWNER_JID` tunggal hanya dipakai oleh perintah lama `!input`.
 4. Jalankan `npm start`.
-5. Pindai QR dari WhatsApp di ponsel melalui menu Perangkat tertaut.
+5. Untuk menautkan tanpa QR, isi `PAIRING_PHONE` dengan nomor internasional tanpa `+` (misalnya `6281234567890`); ambil pairing code dari terminal dan masukkan melalui menu Perangkat tertaut di WhatsApp. Jika kosong, pindai QR seperti biasa.
 6. Kirim `!ping`, `!id`, atau `!help` ke chat bot untuk tes.
 
 Sesi tersimpan di folder `auth_info/`; jangan dibagikan atau dimasukkan ke Git. Semua balasan keluar memakai antrean FIFO tunggal dengan jeda baca/ketik dan presence. Atur jeda cooldown perintah melalui `COMMAND_COOLDOWN_MS`, jeda minimum per pengirim lewat `USER_COOLDOWN_MS`, dan batas global lewat `MAX_MESSAGES_PER_MIN`.

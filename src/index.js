@@ -26,6 +26,7 @@ let reconnectTimer;
 let isConnecting = false;
 let rekapPollTimer;
 let jadwalReminderTimer;
+let pairingCodeRequested = false;
 
 function getMessageText(message) {
   const content = message.message;
@@ -149,9 +150,19 @@ async function connectToWhatsApp() {
       void onMessages(socket, event);
     });
     socket.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
-      if (qr) {
-        console.log('[QR] Pindai kode ini melalui WhatsApp di ponsel:');
-        qrcode.generate(qr, { small: true });
+      if ((connection === 'connecting' || qr) && !state.creds.registered) {
+        const pairingPhone = process.env.PAIRING_PHONE?.trim();
+        if (pairingPhone) {
+          if (!pairingCodeRequested) {
+            pairingCodeRequested = true;
+            void socket.requestPairingCode(pairingPhone)
+              .then((code) => console.log(`[AUTH] PAIRING CODE: ${code}`))
+              .catch((error) => console.error('[AUTH] Gagal meminta pairing code:', error));
+          }
+        } else if (qr) {
+          console.log('[QR] Pindai kode ini melalui WhatsApp di ponsel:');
+          qrcode.generate(qr, { small: true });
+        }
       }
 
       if (connection === 'open') {
