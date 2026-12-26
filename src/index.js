@@ -26,7 +26,7 @@ let reconnectTimer;
 let isConnecting = false;
 let rekapPollTimer;
 let jadwalReminderTimer;
-let pairingCodeRequested = false;
+let pairingRequested = false;
 
 function getMessageText(message) {
   const content = message.message;
@@ -149,20 +149,25 @@ async function connectToWhatsApp() {
     socket.ev.on('messages.upsert', (event) => {
       void onMessages(socket, event);
     });
-    socket.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
-      if ((connection === 'connecting' || qr) && !state.creds.registered) {
-        const pairingPhone = process.env.PAIRING_PHONE?.trim();
-        if (pairingPhone) {
-          if (!pairingCodeRequested) {
-            pairingCodeRequested = true;
-            void socket.requestPairingCode(pairingPhone)
-              .then((code) => console.log(`[AUTH] PAIRING CODE: ${code}`))
-              .catch((error) => console.error('[AUTH] Gagal meminta pairing code:', error));
+    socket.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+      let pairingPhone = process.env.PAIRING_PHONE?.replace(/\D/g, '') ?? '';
+      if (pairingPhone.startsWith('0')) pairingPhone = `62${pairingPhone.slice(1)}`;
+
+      if (qr && !socket.authState.creds.registered && pairingPhone) {
+        if (!pairingRequested) {
+          pairingRequested = true;
+          try {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            const code = await socket.requestPairingCode(pairingPhone);
+            console.log(`[AUTH] PAIRING CODE: ${code}`);
+          } catch (error) {
+            pairingRequested = false;
+            console.error('[AUTH] Gagal meminta pairing code:', error);
           }
-        } else if (qr) {
-          console.log('[QR] Pindai kode ini melalui WhatsApp di ponsel:');
-          qrcode.generate(qr, { small: true });
         }
+      } else if (qr && !socket.authState.creds.registered) {
+        console.log('[QR] Pindai kode ini melalui WhatsApp di ponsel:');
+        qrcode.generate(qr, { small: true });
       }
 
       if (connection === 'open') {
