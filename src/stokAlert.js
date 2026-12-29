@@ -1,7 +1,7 @@
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { enqueueMessage, getAllowedGroupIds } from './safety.js';
+import { enqueueMessage, getOwnerJids } from './safety.js';
 import { getStokAyam } from './services/sheets.js';
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -63,9 +63,9 @@ function formatJakartaTime(date = new Date()) {
 /** Membentuk satu pesan alert untuk semua item yang naik level. */
 export function formatStokAlert(items, date = new Date()) {
   const lines = [`Info Stok Menipis (${formatJakartaTime(date)}):`];
-  for (const { item, level, stock } of items) {
+  for (const { item, level, stock, threshold } of items) {
     const displayedStock = Math.max(0, stock);
-    const detail = level === 'HABIS' ? `HABIS (${displayedStock} pcs)` : `sisa ${displayedStock} pcs`;
+    const detail = `sisa *${displayedStock}* (batas min: ${threshold})${level === 'HABIS' ? ' — HABIS' : ''}`;
     lines.push(`- ${item}: ${detail}`);
   }
   return lines.join('\n');
@@ -96,14 +96,14 @@ async function writeAlertState(state) {
 }
 
 async function sendToAllowedGroups(socket, message) {
-  const groupJids = getAllowedGroupIds();
-  if (groupJids.length === 0) {
-    console.warn('[ALERT STOK] ALLOWED_GROUP_ID kosong; alert tidak dikirim.');
+  const ownerJids = getOwnerJids();
+  if (ownerJids.length === 0) {
+    console.warn('[ALERT STOK] OWNER_JIDS kosong; alert tidak dikirim.');
     return false;
   }
 
-  for (const groupJid of groupJids) {
-    await enqueueMessage(socket, groupJid, { text: message });
+  for (const ownerJid of new Set(ownerJids)) {
+    await enqueueMessage(socket, ownerJid, { text: message });
   }
   return true;
 }
@@ -122,7 +122,7 @@ export async function pollStokAlerts(socket) {
     }
 
     const configuredItems = getAlertItems();
-    const threshold = getThreshold();
+    const defaultThreshold = getThreshold();
     const state = await readAlertState();
     const updatedState = { ...state };
     const newAlerts = [];
@@ -130,11 +130,15 @@ export async function pollStokAlerts(socket) {
     for (const item of stockData.items ?? []) {
       const itemName = String(item.item ?? '').trim();
       if (!itemName || !configuredItems.has(itemName.toLocaleLowerCase('id-ID'))) continue;
-      const totalStock = Number(item.totalStock);
-      if (!Number.isFinite(totalStock) || totalStock <= 0) continue;
 
       const stock = Number(item.stokSeharusnya);
       if (!Number.isFinite(stock)) continue;
+
+      const threshold = (item.batasMin !== null
+        && item.batasMin !== undefined
+        && Number(item.batasMin) > 0)
+        ? Number(item.batasMin)
+        : defaultThreshold;
 
       const key = `${date}::${item.item}`;
       const level = getLevel(stock, threshold);
@@ -146,7 +150,7 @@ export async function pollStokAlerts(socket) {
       }
 
       if (getLevelRank(level) > getLevelRank(previousLevel)) {
-        newAlerts.push({ key, item: itemName, level, stock });
+        newAlerts.push({ key, item: itemName, level, stock, threshold });
       } else {
         updatedState[key] = level;
       }

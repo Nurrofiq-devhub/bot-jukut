@@ -53,6 +53,11 @@ export function getJadwalHarian(mode) {
   return callSheets('get_jadwal_harian', { mode });
 }
 
+/** Mengambil crew yang belum absen pada kelompok jadwal tertentu. */
+export function getBelumAbsen(kelompok) {
+  return callSheets('cek_belum_absen', { kelompok });
+}
+
 /** Mengambil jadwal seluruh crew untuk tab saat ini atau berikutnya. */
 export function getJadwalMingguan(tabMode) {
   return callSheets('get_jadwal_mingguan', { tabMode });
@@ -91,4 +96,32 @@ export function tukarJadwal(payload) {
     fromName: payload.fromName,
     toName: payload.toName,
   });
+}
+
+/** Menyimpan pertukaran jadwal dua arah antardua crew. */
+export function tukarJadwalDuaArah(payload) {
+  return callSheets('tukar_jadwal_dua_arah', {
+    fromName: payload.fromName,
+    toName: payload.toName,
+    tabNameA: payload.tabNameA,
+    colA: payload.colA,
+    hariA: payload.hariA,
+    tanggalA: payload.tanggalA,
+    shiftA: payload.shiftA,
+    tabNameB: payload.tabNameB,
+    colB: payload.colB,
+    hariB: payload.hariB,
+    tanggalB: payload.tanggalB,
+    shiftB: payload.shiftB,
+  });
+}
+
+/** Memeriksa perubahan role dan pasangan divisi yang terdampak. */
+export function previewUbahRole(payload) {
+  return callSheets('preview_ubah_role', payload);
+}
+
+/** Menerapkan perubahan role yang telah diputuskan Kepala Toko. */
+export function ubahRole(payload) {
+  return callSheets('ubah_role', payload);
 }

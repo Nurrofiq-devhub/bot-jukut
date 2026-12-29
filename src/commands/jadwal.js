@@ -18,6 +18,29 @@ function sendText(socket, jid, text, extra = {}, senderJid = jid) {
   return enqueueMessage(socket, jid, { text, ...extra }, senderJid);
 }
 
+function getBotPhoneNumber(socket) {
+  const botId = String(socket.user?.id ?? '').replace(/:\d+@s\.whatsapp\.net$/, '');
+  return botId.replace(/\D/g, '');
+}
+
+function createBotContactMessage(phoneNumber) {
+  const formattedPhone = `+${phoneNumber}`;
+  const vcard = [
+    'BEGIN:VCARD',
+    'VERSION:3.0',
+    'FN:Bot Outlet Ayam Jukut',
+    `TEL;type=CELL;type=VOICE;waid=${phoneNumber}:${formattedPhone}`,
+    'END:VCARD',
+  ].join('\n');
+
+  return {
+    contacts: {
+      displayName: 'Bot Outlet Ayam Jukut',
+      contacts: [{ vcard }],
+    },
+  };
+}
+
 function absenceSessionKey(jid, senderJid) {
   return `${jid}:${senderJid}`;
 }
@@ -542,12 +565,29 @@ export async function handleJadwalMessage(socket, message, jid, senderJid, text)
     }
     const nama = text.replace(/^\/daftar\s*/i, '').trim().replace(/^\[(.*)\]$/, '$1').trim();
     if (!nama) {
-      await sendText(socket, jid, 'Format: /daftar Nama Lengkap', {}, senderJid);
+      await sendText(socket, jid, 'Format: /daftar Nama Sesuai yang tertera di Jadwal', {}, senderJid);
       return true;
     }
     try {
       await registerCrew(nama, senderJid, getPhoneFromJid(senderJid, message));
-      await sendText(socket, jid, `Pendaftaran diterima. Nama: ${nama}.`, {}, senderJid);
+      await sendText(
+        socket,
+        jid,
+        `Pendaftaran diterima. Nama: ${nama}.\nJangan lupa simpan nomor ini di kontak HP kamu ya (misal: *Bot Outlet Ayam Jukut*) supaya info jadwal & tukar shift tetap lancar.`,
+        {},
+        senderJid,
+      );
+
+      const botPhoneNumber = getBotPhoneNumber(socket);
+      if (botPhoneNumber) {
+        try {
+          await enqueueMessage(socket, jid, createBotContactMessage(botPhoneNumber), senderJid);
+        } catch (error) {
+          console.error('[CREW] Gagal mengirim kartu kontak bot:', error);
+        }
+      } else {
+        console.warn('[CREW] JID nomor bot tidak tersedia; kartu kontak tidak dikirim.');
+      }
     } catch (error) {
       await sendText(socket, jid, formatRegistrationError(error), {}, senderJid);
     }

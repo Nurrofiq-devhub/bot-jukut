@@ -1,31 +1,97 @@
-import { enqueueMessage } from '../safety.js';
+import {
+  enqueueMessage,
+  isKepalaTokoJid,
+  isOwnerJid,
+} from '../safety.js';
 import { getStokAyam, kirimChatOwner } from '../services/sheets.js';
 import { getLatestRekapMessage } from '../services/rekap.js';
 
-const helpText = [
+const crewHelp = [
   'Perintah bot Ayam Jukut Cabe Ijo:',
   '',
-  'Perintah di Grup Outlet:',
+  '*Grup Outlet (grup yang diizinkan):*',
+  '/absen — kirim foto dengan caption /absen [keterangan]',
+  '/jadwal — lihat jadwal minggu ini',
+  '/jadwal depan — lihat jadwal minggu depan',
   '/stok — input stok pagi atau tambahan',
   '/rusak — catat item rusak',
   '/akhir — catat sisa fisik',
-  '/absen — kirim foto dengan caption /absen [keterangan]',
+  '!stok — lihat ringkasan stok ayam',
   '!sisa — cek sisa stok live',
   '!rekap — tampilkan rekap restok terbaru',
-  '!stok — lihat ringkasan stok ayam',
   '',
-  'Perintah di Chat Pribadi (DM):',
+  '*Chat Pribadi (DM):*',
   '/daftar Nama — daftar sebagai crew',
-  '/tukarjadwal — ajukan tukar jadwal',
-  '/tukarjadwal depan — pilih jadwal periode berikutnya',
-  '',
-  'Perintah Umum (Grup & DM):',
   '/jadwal — lihat jadwal minggu ini',
   '/jadwal depan — lihat jadwal minggu depan',
+  '/tukarjadwal — ajukan ganti satu arah atau tukar balik',
+  '/tukarjadwal depan — pilih jadwal minggu depan',
+  '/ubahrole — ajukan perubahan role ke Kepala Toko',
+  '!id — lihat JID WhatsApp kamu sendiri',
   '!ping — cek apakah bot aktif',
-  '!id — lihat JID chat atau grup ini',
   '!help — lihat daftar perintah',
-].join('\n');
+];
+
+/** Membuat daftar perintah yang sesuai dengan akses pengirim. */
+export function formatHelp(senderJid) {
+  const isOwner = isOwnerJid(senderJid);
+  const isKepalaToko = isKepalaTokoJid(senderJid);
+  const ownerListConfigured = (process.env.OWNER_JIDS ?? '').split(',').some((jid) => jid.trim());
+  const isLegacyInputOwner = !ownerListConfigured
+    && Boolean((process.env.OWNER_JID ?? '').trim())
+    && senderJid === process.env.OWNER_JID.trim();
+  const lines = [...crewHelp];
+
+  if (isKepalaToko) {
+    lines.push(
+      '',
+      '*Khusus Kepala Toko:*',
+      '/umum <pesan> — kirim pengumuman ke grup outlet (DM)',
+      '/umumtag <pesan> — pengumuman dengan mention crew bertugas (DM)',
+      '!testjadwal hari_ini|besok — kirim uji jadwal ke grup',
+      'Approval ubah role (DM): YA <id>, SATU <id>, atau TOLAK <id>',
+    );
+    if (!isOwner) {
+      lines.push(
+        '/broadcast <pesan> — kirim pesan bertahap ke crew (DM)',
+        '/stopbroadcast — hentikan broadcast setelah pesan aktif (DM)',
+        '!id — lihat JID grup ini',
+      );
+    }
+  }
+
+  if (isOwner) {
+    lines.push(
+      '',
+      '*Khusus Owner:*',
+      '!input Awal S1 / Tambah S1 / Tambah S2 — input stok Owner',
+      'Notifikasi stok menipis dan rekap restok dikirim ke DM Owner.',
+    );
+    if (!isKepalaToko) {
+      lines.push(
+        '/broadcast <pesan> — kirim pesan bertahap ke crew (DM)',
+        '/stopbroadcast — hentikan broadcast setelah pesan aktif (DM)',
+        '!id — lihat JID grup ini',
+      );
+    }
+  }
+
+  if (isOwner && isKepalaToko) {
+    lines.push(
+      '',
+      '*Akses Owner & Kepala Toko:*',
+      '/broadcast <pesan> — kirim pesan bertahap ke crew (DM)',
+      '/stopbroadcast — hentikan broadcast setelah pesan aktif (DM)',
+      '!id — lihat JID grup ini',
+    );
+  }
+
+  if (!isOwner && isLegacyInputOwner) {
+    lines.push('', '*Kompatibilitas Owner Lama:*', '!input Awal S1 / Tambah S1 / Tambah S2 — input stok');
+  }
+
+  return lines.join('\n');
+}
 
 function formatStockSummary(stock) {
   const lines = [
@@ -92,7 +158,12 @@ export async function handleBasicCommand(socket, jid, command, text = '', sender
       response = 'Pong! Bot outlet aktif.';
       break;
     case '!id':
-      response = `JID chat ini: ${jid}`;
+      if (jid.endsWith('@g.us') && !isOwnerJid(senderJid) && !isKepalaTokoJid(senderJid)) {
+        return true;
+      }
+      response = jid.endsWith('@g.us')
+        ? `JID grup ini: ${jid}`
+        : `JID WhatsApp kamu: ${senderJid}`;
       break;
     case '!stok': {
       try {
@@ -125,9 +196,10 @@ export async function handleBasicCommand(socket, jid, command, text = '', sender
     }
     case '!input': {
       const ownerJid = (process.env.OWNER_JID ?? '').trim();
-      if (!ownerJid || senderJid !== ownerJid) {
-        response = 'Perintah input stok hanya tersedia untuk JID owner yang diatur pada OWNER_JID.';
-        break;
+      const ownerListConfigured = (process.env.OWNER_JIDS ?? '').split(',').some((jid) => jid.trim());
+      const isLegacyOwner = !ownerListConfigured && ownerJid && senderJid === ownerJid;
+      if (!isOwnerJid(senderJid) && !isLegacyOwner) {
+        return true;
       }
 
       const input = parseInputCommand(text);
@@ -151,7 +223,7 @@ export async function handleBasicCommand(socket, jid, command, text = '', sender
       break;
     }
     case '!help':
-      response = helpText;
+      response = formatHelp(senderJid);
       break;
     default:
       return false;

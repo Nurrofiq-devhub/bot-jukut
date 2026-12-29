@@ -1,7 +1,7 @@
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { enqueueMessage, getAllowedGroupIds } from '../safety.js';
+import { enqueueMessage, getOwnerJids } from '../safety.js';
 import { getRekapRestok } from './sheets.js';
 import { pollStokAlerts } from '../stokAlert.js';
 import { pollDailyStockReminders } from './stockReminders.js';
@@ -149,14 +149,14 @@ function getPollIntervalMs() {
 }
 
 async function sendToAllowedGroups(socket, message) {
-  const groupJids = getAllowedGroupIds();
-  if (groupJids.length === 0) {
-    console.warn('[REKAP] ALLOWED_GROUP_ID kosong; rekap tidak dikirim ke WhatsApp.');
+  const ownerJids = getOwnerJids();
+  if (ownerJids.length === 0) {
+    console.warn('[REKAP] OWNER_JIDS kosong; rekap tidak dikirim ke WhatsApp.');
     return false;
   }
 
-  for (const groupJid of groupJids) {
-    await enqueueMessage(socket, groupJid, { text: message });
+  for (const ownerJid of new Set(ownerJids)) {
+    await enqueueMessage(socket, ownerJid, { text: message });
   }
   return true;
 }

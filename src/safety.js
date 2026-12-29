@@ -126,21 +126,42 @@ export function getAllowedGroupIds() {
 
 /** Memeriksa izin input stok dengan membandingkan JID persis seperti konfigurasi. */
 export function canUseStockInput(chatJid, senderJid) {
-  const ownerJids = (process.env.OWNER_JIDS ?? '')
+  return isOwnerJid(senderJid) || (chatJid.endsWith('@g.us') && isGroupAllowed(chatJid));
+}
+
+/** Mengambil daftar JID owner untuk command dan notifikasi terkait stok. */
+export function getOwnerJids() {
+  return (process.env.OWNER_JIDS ?? '')
     .split(',')
     .map((jid) => jid.trim())
     .filter(Boolean);
+}
 
-  if (ownerJids.length > 0) return ownerJids.includes(senderJid);
-  return chatJid.endsWith('@g.us') && isGroupAllowed(chatJid);
+/** Mengambil daftar kepala toko; gunakan OWNER_JIDS sebagai fallback konfigurasi. */
+export function getKepalaTokoJids() {
+  const configured = (process.env.KEPALA_TOKO_JIDS ?? '')
+    .split(',')
+    .map((jid) => jid.trim())
+    .filter(Boolean);
+  return configured.length > 0 ? configured : getOwnerJids();
 }
 
 /** Memeriksa JID owner sesuai daftar OWNER_JIDS tanpa normalisasi format JID. */
 export function isOwnerJid(senderJid) {
-  const ownerJids = (process.env.OWNER_JIDS ?? '')
-    .split(',')
-    .map((jid) => jid.trim())
-    .filter(Boolean);
+  return getOwnerJids().includes(senderJid);
+}
 
-  return ownerJids.includes(senderJid);
+/** Memeriksa akses kepala toko, termasuk fallback ke daftar owner. */
+export function isKepalaTokoJid(senderJid) {
+  return getKepalaTokoJids().includes(senderJid);
+}
+
+/** Alias role helper untuk pemeriksaan akses Owner. */
+export function isOwner(senderJid) {
+  return isOwnerJid(senderJid);
+}
+
+/** Alias role helper untuk pemeriksaan akses Kepala Toko. */
+export function isKepalaToko(senderJid) {
+  return isKepalaTokoJid(senderJid);
 }

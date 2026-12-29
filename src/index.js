@@ -8,7 +8,12 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
+import { startAbsenAlert } from './absenAlert.js';
+import { handleAnnouncementCommand, isAnnouncementCommand } from './commands/announcement.js';
+import { handleBroadcastCommand, isBroadcastCommand } from './commands/broadcast.js';
 import { handleBasicCommand } from './commands/basic.js';
+import { handleRoleChangeMessage } from './commands/roleChange.js';
+import { handleScheduleSwapMessage } from './commands/scheduleSwap.js';
 import {
   handleJadwalMessage,
   handlePendingAbsenceMessage,
@@ -17,7 +22,7 @@ import {
 import { handleStockFlow, hasStockSession } from './commands/stockFlow.js';
 import { sendJadwalTest, startJadwalReminder } from './jadwalReminder.js';
 import { startRekapPolling } from './services/rekap.js';
-import { enqueueMessage, isCommandOnCooldown, isGroupAllowed, isOwnerJid } from './safety.js';
+import { enqueueMessage, isCommandOnCooldown, isGroupAllowed, isKepalaTokoJid, isOwnerJid } from './safety.js';
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const authDirectory = path.join(currentDirectory, '..', 'auth_info');
@@ -26,6 +31,7 @@ let reconnectTimer;
 let isConnecting = false;
 let rekapPollTimer;
 let jadwalReminderTimer;
+let absenAlertTimer;
 let pairingRequested = false;
 
 function getMessageText(message) {
@@ -60,9 +66,34 @@ async function onMessages(socket, event) {
     }
 
     const senderJid = message.key.participant || jid;
+    if (isBroadcastCommand(text)) {
+      try {
+        await handleBroadcastCommand(socket, jid, senderJid, text);
+      } catch (error) {
+        console.error('[BROADCAST] Gagal memproses command:', error);
+      }
+      continue;
+    }
+
+    if (isAnnouncementCommand(text)) {
+      try {
+        await handleAnnouncementCommand(socket, jid, senderJid, text);
+      } catch (error) {
+        console.error('[PENGUMUMAN] Gagal memproses perintah:', error);
+      }
+      continue;
+    }
+
+    try {
+      const roleChangeHandled = await handleRoleChangeMessage(socket, message, jid, senderJid, text);
+      if (roleChangeHandled) continue;
+    } catch (error) {
+      console.error('[ROLE] Gagal memproses perubahan role:', error);
+    }
+
     const testScheduleMatch = text.match(/^!testjadwal\s+(hari_ini|besok)$/i);
     if (testScheduleMatch) {
-      if (!isOwnerJid(senderJid) || isCommandOnCooldown(jid, senderJid)) continue;
+      if (!isKepalaTokoJid(senderJid) || isCommandOnCooldown(jid, senderJid)) continue;
       const mode = testScheduleMatch[1].toLowerCase();
       try {
         const sent = await sendJadwalTest(socket, mode);
@@ -73,6 +104,10 @@ async function onMessages(socket, event) {
       continue;
     }
 
+    const jadwalStart = /^\/(?:daftar|tukarjadwal|ubahrole|jadwal|absen)(?:\s|$)/i.test(text)
+      || /^\/absen(?:\s|$)/i.test(caption);
+    if (jadwalStart && isCommandOnCooldown(jid, senderJid)) continue;
+
     if (hasPendingAbsenceSession(jid, senderJid)) {
       try {
         await handlePendingAbsenceMessage(socket, jid, senderJid, text);
@@ -80,6 +115,13 @@ async function onMessages(socket, event) {
         console.error('[ABSEN] Gagal memproses pilihan pengganti:', error);
       }
       continue;
+    }
+
+    try {
+      const scheduleSwapHandled = await handleScheduleSwapMessage(socket, message, jid, senderJid, text);
+      if (scheduleSwapHandled) continue;
+    } catch (error) {
+      console.error('[JADWAL] Gagal memproses tukar jadwal:', error);
     }
 
     const groupOnlyCommand = /^\/(?:stok|rusak|akhir)(?:\s|$)/i.test(text)
@@ -90,10 +132,6 @@ async function onMessages(socket, event) {
       await enqueueMessage(socket, jid, { text: 'Perintah ini hanya bisa dipakai di grup outlet.' }, senderJid);
       continue;
     }
-
-    const jadwalStart = /^\/(?:daftar|tukarjadwal|jadwal|absen)(?:\s|$)/i.test(text)
-      || /^\/absen(?:\s|$)/i.test(caption);
-    if (jadwalStart && isCommandOnCooldown(jid, senderJid)) continue;
 
     try {
       const jadwalHandled = await handleJadwalMessage(socket, message, jid, senderJid, text);
@@ -178,6 +216,8 @@ async function connectToWhatsApp() {
         rekapPollTimer = startRekapPolling(socket);
         if (jadwalReminderTimer) clearInterval(jadwalReminderTimer);
         jadwalReminderTimer = startJadwalReminder(socket);
+        if (absenAlertTimer) clearInterval(absenAlertTimer);
+        absenAlertTimer = startAbsenAlert(socket);
         console.log('[KONEKSI] Bot WhatsApp tersambung.');
       }
 
@@ -187,6 +227,8 @@ async function connectToWhatsApp() {
         rekapPollTimer = undefined;
         if (jadwalReminderTimer) clearInterval(jadwalReminderTimer);
         jadwalReminderTimer = undefined;
+        if (absenAlertTimer) clearInterval(absenAlertTimer);
+        absenAlertTimer = undefined;
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         if (statusCode === DisconnectReason.loggedOut) {
           console.error('[KONEKSI] Sesi keluar. Hapus folder auth_info lalu jalankan ulang untuk memindai QR baru.');

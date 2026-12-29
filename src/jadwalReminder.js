@@ -1,7 +1,7 @@
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { enqueueMessage, getAllowedGroupIds } from './safety.js';
+import { enqueueMessage, getAllowedGroupIds, getKepalaTokoJids } from './safety.js';
 import { getJadwalHarian } from './services/sheets.js';
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -82,13 +82,17 @@ async function saveSentKeys(keys) {
 
 async function sendToGroups(socket, message) {
   const groups = getAllowedGroupIds();
-  if (groups.length === 0) {
-    console.warn('[JADWAL] ALLOWED_GROUP_ID kosong; pengingat tidak dikirim.');
+  const kepalaTokoJids = getKepalaTokoJids();
+  if (groups.length === 0 && kepalaTokoJids.length === 0) {
+    console.warn('[JADWAL] Tidak ada grup outlet atau KEPALA_TOKO_JIDS tujuan; pengingat tidak dikirim.');
     return false;
   }
 
   for (const groupJid of groups) {
     await enqueueMessage(socket, groupJid, message);
+  }
+  for (const kepalaTokoJid of new Set(kepalaTokoJids)) {
+    await enqueueMessage(socket, kepalaTokoJid, message);
   }
   return true;
 }

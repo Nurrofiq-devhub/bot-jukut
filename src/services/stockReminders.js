@@ -1,7 +1,7 @@
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { enqueueMessage, getAllowedGroupIds } from '../safety.js';
+import { enqueueMessage, getOwnerJids } from '../safety.js';
 import { getRekapRestok } from './sheets.js';
 
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -54,14 +54,14 @@ async function writeSentReminders(keys) {
 }
 
 async function sendReminder(socket, text) {
-  const groupJids = getAllowedGroupIds();
-  if (groupJids.length === 0) {
-    console.warn('[PENGINGAT] ALLOWED_GROUP_ID kosong; pengingat tidak dikirim.');
+  const ownerJids = getOwnerJids();
+  if (ownerJids.length === 0) {
+    console.warn('[PENGINGAT] OWNER_JIDS kosong; pengingat tidak dikirim.');
     return false;
   }
 
-  for (const groupJid of groupJids) {
-    await enqueueMessage(socket, groupJid, { text });
+  for (const ownerJid of new Set(ownerJids)) {
+    await enqueueMessage(socket, ownerJid, { text });
   }
   return true;
 }

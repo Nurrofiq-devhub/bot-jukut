@@ -92,7 +92,7 @@ export async function handleStockFlow(socket, jid, senderJid, text) {
 
   if (startCommand) {
     if (!canUseStockInput(jid, senderJid)) {
-      await sendText(socket, jid, 'Akses input stok tidak diizinkan.', senderJid);
+      await sendText(socket, jid, 'Input stok hanya tersedia di grup outlet yang diizinkan atau untuk owner.', senderJid);
       return true;
     }
 
@@ -116,7 +116,7 @@ export async function handleStockFlow(socket, jid, senderJid, text) {
 
   if (!canUseStockInput(jid, senderJid)) {
     deleteSession(key);
-    await sendText(socket, jid, 'Akses input stok tidak diizinkan. Sesi ditutup.', senderJid);
+    await sendText(socket, jid, 'Input stok hanya tersedia di grup outlet yang diizinkan atau untuk owner. Sesi ditutup.', senderJid);
     return true;
   }
 
