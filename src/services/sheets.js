@@ -77,6 +77,15 @@ export function catatAbsen(jid, keterangan, imageBase64, mimeType, metadata = {}
     ...(metadata.shift ? { shift: metadata.shift } : {}),
     ...(metadata.role ? { role: metadata.role } : {}),
     ...(metadata.updateJadwal === true ? { updateJadwal: true } : {}),
+    ...(metadata.override ? {
+      override: {
+        replaceForName: metadata.override.replaceForName ?? null,
+        shift: metadata.override.shift ?? null,
+        kodeRole: metadata.override.kodeRole ?? null,
+        tanggal: metadata.override.tanggal ?? null,
+        jam: metadata.override.jam ?? null,
+      },
+    } : {}),
   });
 }
 

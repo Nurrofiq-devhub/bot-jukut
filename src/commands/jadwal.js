@@ -152,10 +152,13 @@ export async function handlePendingAbsenceMessage(socket, jid, senderJid, text) 
         senderJid,
         nama: session.namaCrew,
         waktuAbsen: session.waktuAbsen,
-        menggantikan: selected.nama ?? selected.name,
-        shift: selected.shift,
-        role: selected.role,
-        updateJadwal: true,
+        override: {
+          replaceForName: selected.nama,
+          shift: selected.shift,
+          kodeRole: selected.kodeRole,
+          tanggal: session.tanggal,
+          jam: session.jam,
+        },
       },
     );
 
@@ -625,8 +628,21 @@ export async function handleJadwalMessage(socket, message, jid, senderJid, text)
           return true;
         }
         const key = absenceSessionKey(jid, senderJid);
+        const attendanceDate = new Date(waktuAbsen);
         const session = {
           namaCrew: data.namaCrew ?? data.nama ?? message.pushName ?? 'Crew',
+          tanggal: data.tanggal ?? new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Jakarta',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+          }).format(attendanceDate),
+          jam: data.jam ?? data.jamDatang ?? new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Jakarta',
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+          }).format(attendanceDate),
           imageBase64,
           mimeType,
           caption,
