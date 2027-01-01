@@ -48,6 +48,7 @@ export function formatHelp(senderJid) {
       '*Khusus Kepala Toko:*',
       '/umum <pesan> — kirim pengumuman ke grup outlet (DM)',
       '/umumtag <pesan> — pengumuman dengan mention crew bertugas (DM)',
+      '/jadwalbesok — kirim jadwal besok ke grup outlet',
       '!testjadwal hari_ini|besok — kirim uji jadwal ke grup',
       'Approval ubah role (DM): YA <id>, SATU <id>, atau TOLAK <id>',
     );

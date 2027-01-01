@@ -25,7 +25,7 @@ Perintah `/rusak` mencatat jumlah rusak ke shift aktif, sedangkan `/akhir` mengg
 
 Manajemen crew: `/daftar Nama Lengkap` mendaftarkan pengirim. Untuk absen, kirim foto ke grup whitelist dengan caption `/absen` atau `/absen keterangan`; unggahan gambar ke Apps Script diatur lewat `SEND_ABSEN_IMAGE` (default `false`). Tukar jadwal dilakukan lewat chat pribadi dengan `/tukarjadwal` atau `/tukarjadwal depan`, pilih shift dan crew pengganti, lalu crew tersebut membalas `YA` atau `TIDAK` dalam 30 menit.
 
-Fitur crew menggunakan action `register_crew`, `catat_absen`, `get_jadwal_crew`, dan `tukar_jadwal` pada URL Apps Script yang sama. Pengingat jadwal dikirim ke grup whitelist pada jendela 08.00–08.15 untuk hari ini dan 22.00–22.15 untuk besok, dengan mention crew yang memiliki JID. Slot yang sudah dikirim dicatat di `data/sent_jadwal.json`.
+Fitur crew menggunakan action `register_crew`, `catat_absen`, `get_jadwal_crew`, dan `tukar_jadwal` pada URL Apps Script yang sama. Pengingat jadwal dikirim ke grup whitelist pada jendela 08.00–08.15 untuk hari ini dan 22.00–22.15 untuk besok, dengan mention crew yang memiliki JID. Slot yang sudah dikirim dicatat di `data/sent_jadwal.json`. Kepala Toko juga dapat memanggil pengiriman manual jadwal besok dengan `/jadwalbesok` (atau memakai `!testjadwal besok`).
 
 Pengingat otomatis crew yang belum absen diperiksa sekitar 09.30 (siang), 16.30 (malam), dan 18.30 WIB (malam5jam), menggunakan action `cek_belum_absen`; pengiriman harian dicatat di `data/sent_absen_alerts.json`. Kepala Toko yang tercantum di `KEPALA_TOKO_JIDS` dapat mengirim `/umum <pesan>` atau `/umumtag <pesan>` lewat DM. Perintah bertag menyertakan mention crew hari ini yang memiliki JID melalui action `get_jadwal_harian` mode `hari_ini`.
 

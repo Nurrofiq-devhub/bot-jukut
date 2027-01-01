@@ -92,9 +92,10 @@ async function onMessages(socket, event) {
     }
 
     const testScheduleMatch = text.match(/^!testjadwal\s+(hari_ini|besok)$/i);
-    if (testScheduleMatch) {
+    const manualTomorrowSchedule = /^\/jadwalbesok$/i.test(text);
+    if (testScheduleMatch || manualTomorrowSchedule) {
       if (!isKepalaTokoJid(senderJid) || isCommandOnCooldown(jid, senderJid)) continue;
-      const mode = testScheduleMatch[1].toLowerCase();
+      const mode = manualTomorrowSchedule ? 'besok' : testScheduleMatch[1].toLowerCase();
       try {
         const sent = await sendJadwalTest(socket, mode);
         if (!sent) console.warn('[JADWAL] Tes gagal dikirim karena ALLOWED_GROUP_ID kosong.');
@@ -104,7 +105,7 @@ async function onMessages(socket, event) {
       continue;
     }
 
-    const jadwalStart = /^\/(?:daftar|tukarjadwal|ubahrole|jadwal|absen)(?:\s|$)/i.test(text)
+    const jadwalStart = /^\/(?:daftar|tukarjadwal|ubahrole|jadwal|jadwalbesok|absen)(?:\s|$)/i.test(text)
       || /^\/absen(?:\s|$)/i.test(caption);
     if (jadwalStart && isCommandOnCooldown(jid, senderJid)) continue;
 
